@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Sinophone Cinema Globe</title>
+    <style>
+      body {
+        margin: 0;
+        background: black;
+        overflow: hidden;
+        font-family: sans-serif;
+      }
+
+      #globeViz {
+        width: 100vw;
+        height: 100vh;
+      }
+
+      canvas {
+        display: block;
+      }
+
+      #tooltip {
+        position: absolute;
+        display: none;
+        background: rgba(0, 0, 0, 0.85);
+        color: white;
+        padding: 12px;
+        max-width: 300px;
+        border-radius: 8px;
+        pointer-events: auto;
+        z-index: 10;
+        border: 1px solid rgba(255, 215, 0, 0.5);
+      }
+
+      #infoBox {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        width: 280px;
+        background: rgba(20, 20, 20, 0.9);
+        padding: 16px;
+        box-sizing: border-box;
+        color: #e0e0e0;
+        z-index: 15;
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(255, 215, 0, 0.2);
+        border-radius: 8px;
+      }
+
+      #infoBox h2 {
+        margin-top: 0;
+        font-size: 18px;
+        color: #FFD700;
+      }
+
+      .featured {
+        margin-top: 16px;
+      }
+      .featured div {
+  margin-bottom: 10px;
+  color: white;
+  cursor: pointer;
+}
+
+      #yearFilter {
+        margin-top: 16px;
+        padding: 6px 10px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.05);
+        color: #FFD700;
+        border: 1px solid rgba(255, 215, 0, 0.3);
+        border-radius: 5px;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/globe.gl"></script>
+    <script src="https://unpkg.com/topojson-client@3"></script>
+  </head>
+  <body>
+    <div id="infoBox">
+      <h2>✨ Sinophone Cinema Globe</h2>
+      <p style="font-size: 14px; line-height: 1.5;">
+        This interactive globe maps scenes and memories from Sinophone films,<br>
+        highlighting cinematic landscapes across East and Southeast Asia.<br>
+        Click on any golden point to explore the story behind it.
+      </p>
+
+      <div class="featured">
+        <h3 style="color:#FFD700; font-size: 16px;">Featured Films</h3>
+        <div onclick="flyToFilm(25.10898, 121.84338)">Dust in the Wind (1986)</div>
+        <div onclick="flyToFilm(1.3521, 103.8198)">Ilo Ilo (2013)</div>
+      </div>
+
+      <label for="yearFilter" style="font-size: 13px; color: #ccc;">Filter by decade:</label>
+      <select id="yearFilter">
+        <option value="all">All Years</option>
+        <option value="1980">1980s</option>
+        <option value="1990">1990s</option>
+        <option value="2000">2000s</option>
+        <option value="2010">2010s</option>
+      </select>
+    </div>
+    <div id="globeViz"></div>
+    <div id="tooltip"></div>
+
+    <script>
+      const FEATURED_COUNTRIES = ['Philippines', 'Taiwan', 'Singapore', 'China'];
+
+      const tooltip = document.getElementById('tooltip');
+      const globe = Globe()(document.getElementById('globeViz'))
+        .globeImageUrl('//unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+        .backgroundColor('black')
+        .pointAltitude(0.1)
+        .pointRadius(0.1)
+        .pointColor(p => {
+          if (p.name.includes("Taiwan")) return '#FFD700';
+          if (p.name.includes("Singapore")) return '#00FFAA';
+          if (p.name.includes("Philippines")) return '#FF6699';
+          return '#FFFFFF';
+        })
+        .polygonsData([])
+        .polygonCapColor(feat => FEATURED_COUNTRIES.includes(feat.properties.ADMIN) ? 'rgba(255,215,0,0.3)' : 'rgba(0,0,0,0)')
+        .polygonSideColor(() => 'rgba(255,255,255,0.2)')
+        .polygonStrokeColor(() => '#FFD700')
+        .polygonAltitude(feat => FEATURED_COUNTRIES.includes(feat.properties.ADMIN) ? 0.01 : 0)
+        .onPointClick(point => {
+          globe.pointOfView({ lat: point.lat, lng: point.lng, altitude: 1.5 }, 2000);
+          tooltip.style.display = 'block';
+          tooltip.style.left = (window.innerWidth / 2 - 100) + 'px';
+          tooltip.style.top = '30px';
+          tooltip.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${point.movie}</strong>
+              <span id="tooltip-close" style="cursor:pointer; font-size: 14px; color: #FFD700;">✕</span>
+            </div>
+            <em>${point.name}</em><br><br>
+            ${point.description}<br><br>
+            <iframe width="280" height="158"
+              src="${convertToEmbedUrl(point.url)}"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen>
+            </iframe>
+          `;
+          document.getElementById('tooltip-close').onclick = () => tooltip.style.display = 'none';
+        })
+        .onPointHover(p => {
+          document.body.style.cursor = p ? 'pointer' : 'default';
+        });
+
+      globe.controls().autoRotate = false;
+
+      const cinemaPoints = [
+  {
+    lat: 25.10898,
+    lng: 121.84338,
+    name: "Jiufen, Taiwan",
+    movie: "Dust in the Wind (1986)",
+    year: 1986,
+    description: "Jiufen, a hillside town in northeastern Taiwan, once thrived due to gold mining. In the film Dust in the Wind (1986), Jiufen serves as the hometown of protagonists Ah Yuan and Ah Yun, symbolizing the innocence and nostalgia of rural Taiwan in the 1970s.",
+    url: "https://www.youtube.com/watch?v=120pw9Hvzeg"
+  },
+  {
+    lat: 25.033964,
+    lng: 121.564468,
+    name: "Taipei, Taiwan",
+    movie: "Dust in the Wind (1986)",
+    year: 1986,
+    description: "In Dust in the Wind, protagonists Ah Yuan and Ah Yun leave Jiufen for Taipei to work, confronting the challenges of urban life, reflecting the contrast between rural and urban experiences and the costs of maturation.",
+    url: "https://www.youtube.com/watch?v=120pw9Hvzeg"
+  },
+  {
+    lat: 1.3521,
+    lng: 103.8198,
+    name: "Tampines, Singapore",
+    movie: "Ilo Ilo (2013)",
+    year: 2013,
+    description: "Tampines, a residential area in Singapore, serves as the primary setting for Ilo Ilo (2013), depicting family life and the evolution of relationships under societal pressures.",
+    url: "https://www.youtube.com/watch?v=ISovsVvX8Bg"
+  },
+  {
+    lat: 10.7202,
+    lng: 122.5621,
+    name: "Iloilo City, Philippines",
+    movie: "Ilo Ilo (2013)",
+    year: 2013,
+    description: "Iloilo City, located in the central Philippines, is a significant origin point for many migrant workers. Though not directly depicted in Ilo Ilo, it symbolizes the homeland and emotional ties of the caregiver Teresa.",
+    url: "https://www.youtube.com/watch?v=ISovsVvX8Bg"
+  },
+  {
+    lat: 22.3193,
+    lng: 114.1705,
+    name: "131 Argyle Street, Mong Kok, Hong Kong",
+    movie: "Mambo Girl (1957)",
+    year: 1957,
+    description: "In Mambo Girl (1957), the protagonist attends school at this location, showcasing the educational setting and urban atmosphere of Hong Kong during that era.",
+    url: "https://www.youtube.com/watch?v=wGErsKOh4sQ"
+  },
+  {
+    lat: 24.7021,
+    lng: 121.7378,
+    name: "Yilan County, Taiwan",
+    movie: "Beautiful Duckling (1964)",
+    year: 1964,
+    description: "Filmed in Yilan County, Beautiful Duckling (1964) portrays the natural scenery of rural Taiwan and the lives of its farmers.",
+    url: "https://www.youtube.com/watch?v=Eefw8cX40yQ"
+  },
+  {
+    lat: 41.8902,
+    lng: 12.4922,
+    name: "Colosseum, Rome, Italy",
+    movie: "The Way of the Dragon (1972)",
+    year: 1972,
+    description: "The iconic fight scene between Bruce Lee and Chuck Norris in The Way of the Dragon (1972) was filmed here, marking a classic moment in cinematic history.",
+    url: "https://www.youtube.com/watch?v=6lxYH5Q_zCE"
+  },
+  {
+    lat: 35.2020,
+    lng: 102.5218,
+    name: "Xiahe County, Gansu, China",
+    movie: "The Search (2002)",
+    year: 2002,
+    description: "Primarily filmed in Xiahe County, Looking for Zhimei Gengden (2002) showcases Tibetan culture and landscapes, documenting the director's journey to find Zhimei Gengden.",
+    url: "https://www.youtube.com/watch?v=AN7JS5tBNnM"
+  },
+  {
+    lat: 31.2304,
+    lng: 121.4737,
+    name: "Shanghai, China",
+    movie: "Street Angel (1937), Two Stage Sisters (1964)",
+    year: 1964,
+    description: "Both Street Angel (1937) and Two Stage Sisters (1964) were primarily filmed in Shanghai, depicting the social realities of the time and the lives of theater performers.",
+    url: "https://www.youtube.com/watch?v=14ruN0Nf-yU"
+  }
+];
+
+      globe.pointsData(cinemaPoints);
+
+      document.getElementById('yearFilter').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'all') {
+          globe.pointsData(cinemaPoints);
+        } else {
+          globe.pointsData(cinemaPoints.filter(p => Math.floor(p.year / 10) * 10 == val));
+        }
+      });
+
+      function flyToFilm(lat, lng) {
+        globe.pointOfView({ lat, lng, altitude: 1.5 }, 2000);
+      }
+
+      function convertToEmbedUrl(url) {
+        return url.replace('watch?v=', 'embed/');
+      }
+
+      fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json').then(res => res.json()).then(countriesData => {
+        const countries = topojson.feature(countriesData, countriesData.objects.countries).features;
+        fetch('https://unpkg.com/world-atlas@2.0.2/world/110m-country-names.json').then(r2 => r2.json()).then(nameMap => {
+          countries.forEach(f => {
+            f.properties.ADMIN = nameMap[f.id] || 'Unknown';
+          });
+          globe.polygonsData(countries);
+        });
+      });
+    </script>
+  </body>
+</html>
